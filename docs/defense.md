@@ -7,6 +7,7 @@
 
 ```bash
 npm run db:migrate                                            # схема БД актуальна
+npm run db:seed                                               # тестовые данные: 3 категории, 383 товара
 npm run admin:create -- --email admin@synq.dev --name "Администратор"
 npm test                                                      # автотесты зелёные
 npm run dev
@@ -24,14 +25,14 @@ API=http://localhost:4000/api
 
 Покажите структуру `src/`: `routes → controllers → services → Prisma`, отдельно `middleware` (`requireAuth`, `requireRole`, `validate`, `errorHandler`), `validators` (Zod), `config`. Откройте `prisma/schema.prisma` и ER-диаграмму в README.
 
-## 2. Пустой магазин — без фейковых данных (30 с)
+## 2. Каталог из тестовых данных (30 с)
 
 ```bash
-curl -s $API/products
-# {"success":true,"data":[],"meta":{"page":1,"limit":12,"total":0,"totalPages":1}}
+curl -s "$API/products?limit=1"          # meta.total: 383
+curl -s $API/categories                  # «Плагины», «DAW», «Подписки» с количеством товаров
 ```
 
-Откройте `http://localhost:4000` — показаны Empty States «Категории ещё не добавлены», «Товаров пока нет».
+Откройте `http://localhost:4000` — каталог заполнен сидом (`prisma/seed.js` + `prisma/data/catalog.json`).
 
 ## 3. Регистрация и вход (1,5 мин)
 
@@ -147,7 +148,7 @@ curl -s -X DELETE $API/categories/$CAT_ID -H "Authorization: Bearer $ADMIN_TOKEN
 npm test
 ```
 
-5 наборов тестов покрывают все 20 обязательных сценариев (регистрация, JWT, роли, CRUD, связанные выборки, заказы, файлы, отсутствие `passwordHash`). Тесты создают временную базу `TEST_DATABASE_URL` и удаляют её после прогона.
+9 наборов, 81 тест: регистрация, JWT, роли, CRUD, связанные выборки, заказы, оплата, отзывы, скидки, файлы, отсутствие `passwordHash`. Тесты создают временную базу `TEST_DATABASE_URL` и удаляют её после прогона.
 
 ## Возможные вопросы
 

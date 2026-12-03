@@ -11,8 +11,10 @@
     "db:deploy": "prisma migrate deploy",
     "db:generate": "prisma generate",
     "db:seed": "prisma db seed",
+    "catalog:export": "node scripts/export-catalog.js",
     "db:studio": "prisma studio",
     "admin:create": "node scripts/create-admin.js",
+    "user:password": "node scripts/reset-password.js",
     "storage:setup": "node scripts/setup-storage.js",
     "test:coverage": "cross-env NODE_ENV=test NODE_OPTIONS=--experimental-vm-modules jest --runInBand --coverage",
     "postinstall": "prisma generate"
