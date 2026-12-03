@@ -6,9 +6,6 @@ node_modules/
 .env.*
 !.env.example
 
-# Vercel
-.vercel/
-
 # Отчёты и артефакты
 coverage/
 *.log
