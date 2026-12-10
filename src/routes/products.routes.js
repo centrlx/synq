@@ -7,10 +7,9 @@ import { requireRole } from '../middleware/requireRole.js';
 import { validate } from '../middleware/validate.js';
 import { idParams } from '../validators/common.js';
 import {
-  bulkDiscountSchema, clearDiscountQuery, createProductSchema, productsQuery, updateProductSchema,
+  bulkDiscountSchema, clearDiscountQuery, createProductSchema, popularQuery, productsQuery, updateProductSchema,
 } from '../validators/product.schema.js';
 import { createReviewSchema, reviewsQuery } from '../validators/review.schema.js';
-import { z } from 'zod';
 
 const router = Router();
 const adminOnly = [requireAuth, requireRole(ROLES.ADMIN)];
@@ -21,7 +20,7 @@ router.get('/', optionalAuth, validate({ query: productsQuery }), products.list)
 router.post('/discounts', ...adminOnly, validate({ body: bulkDiscountSchema }), products.bulkDiscount);
 router.delete('/discounts', ...adminOnly, validate({ query: clearDiscountQuery }), products.clearDiscounts);
 // «Самое популярное»: оплаченные покупки + просмотры
-router.get('/popular', optionalAuth, validate({ query: z.object({ limit: z.coerce.number().int().min(1).max(24).default(8) }) }), products.popular);
+router.get('/popular', optionalAuth, validate({ query: popularQuery }), products.popular);
 router.post('/:id/view', validate({ params: idParams }), products.view);
 // Отзывы товара
 router.get('/:id/reviews', validate({ params: idParams, query: reviewsQuery }), reviews.listForProduct);

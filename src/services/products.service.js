@@ -1,10 +1,10 @@
-import { z } from 'zod';
 import { prisma } from '../config/prisma.js';
 import { ROLES } from '../constants/roles.js';
 import { AppError } from '../utils/AppError.js';
 import { buildMeta, getPagination } from '../utils/pagination.js';
 import { psychPrice } from '../utils/pricing.js';
 import { slugify } from '../utils/slugify.js';
+import { isUuid } from '../validators/rules.js';
 import { categoryBriefSelect } from './selects.js';
 import { ratingsFor, summary as reviewSummary } from './reviews.service.js';
 import { serializeProduct } from './serializers.js';
@@ -20,7 +20,6 @@ const SORT_MAP = {
 };
 
 const isAdmin = (viewer) => viewer?.role === ROLES.ADMIN;
-const isUuid = (value) => z.uuid().safeParse(value).success;
 
 const withCategory = { category: { select: categoryBriefSelect } };
 

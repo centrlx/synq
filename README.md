@@ -4,7 +4,7 @@
 
 Курсовая работа на тему «Разработка REST API для интернет-магазина цифровых товаров для музыкального производства».
 
-**Цель:** спроектировать и реализовать работающее, документированное серверное приложение на Node.js, Express, PostgreSQL и Prisma ORM. В нём должны быть полный CRUD, регистрация и вход, JWT-аутентификация, авторизация по ролям, централизованная обработка ошибок, хранение файлов в Supabase Storage и автотесты.
+**Цель:** спроектировать и реализовать работающее, документированное серверное приложение на Node.js, Express, PostgreSQL и Prisma ORM. В нём должны быть полный CRUD, регистрация и вход, JWT-аутентификация, авторизация по ролям, централизованная обработка ошибок, хранение файлов в Supabase Storage. Сторонних библиотек минимум: JWT, хеширование паролей, валидация, CORS и чтение `.env` написаны на встроенных модулях Node.js.
 
 > **Тестовые данные:** `npm run db:seed` загружает каталог магазина — 3 категории («Плагины», «DAW», «Подписки») и 383 товара с ценами в тенге и обложками ([prisma/data/catalog.json](prisma/data/catalog.json)). Пользователи, заказы и отзывы создаются через API во время работы.
 
@@ -22,7 +22,7 @@
 8. [Работа с API: JWT, CRUD, роли](#работа-с-api-jwt-crud-роли)
 9. [Таблица маршрутов](#таблица-маршрутов)
 10. [Документация endpoint'ов](#документация-endpointов) — каждый маршрут с примерами запросов и ответов
-11. [Тестирование](#тестирование)
+11. [Проверка API](#проверка-api)
 12. [Безопасность](#безопасность)
 13. [Документация](#документация)
 14. [npm-скрипты](#npm-скрипты)
@@ -33,14 +33,17 @@
 
 | Слой | Технологии |
 |---|---|
-| Runtime | Node.js ≥ 20.19 (разработка на 24 LTS), JavaScript ES Modules |
-| HTTP | Express 5, Helmet, CORS, express-rate-limit |
+| Runtime | Node.js ≥ 24.7 (24 LTS), JavaScript ES Modules |
+| HTTP | Express 5, Helmet, express-rate-limit; CORS — свой middleware |
 | База данных | PostgreSQL 16+, Prisma ORM 7 (драйвер-адаптер `@prisma/adapter-pg`) |
-| Аутентификация | JWT (`jsonwebtoken`, HS256), bcrypt |
-| Валидация | Zod 4 (русские сообщения об ошибках) |
+| Аутентификация | JWT HS256 на `node:crypto` (`src/utils/jwt.js`), пароли — Argon2id через встроенный `crypto.argon2` |
+| Валидация | собственный модуль `src/validators/rules.js` (русские сообщения об ошибках) |
+| Конфигурация | `.env` читается встроенной функцией `process.loadEnvFile()` |
 | Файлы | Supabase Storage (`@supabase/supabase-js`), Multer |
-| Тесты | Jest 30, Supertest |
+| Разработка | nodemon (автоперезапуск) |
 | Frontend | HTML5, CSS3, Vanilla JS (ES-модули), Google Fonts (Onest) |
+
+Зависимостей всего 7: `express`, `@prisma/client`, `@prisma/adapter-pg`, `helmet`, `express-rate-limit`, `multer`, `@supabase/supabase-js` (и `prisma`, `nodemon` для разработки).
 
 ## Архитектура
 
@@ -49,7 +52,7 @@ HTTP-запрос
    │
    ▼
 routes/        ← URL, HTTP-метод, цепочка middleware
-   │   requireAuth → requireRole → validate (Zod)
+   │   requireAuth → requireRole → validate (rules.js)
    ▼
 controllers/   ← разбор req, формирование JSON-ответа { success, data, meta }
    ▼
@@ -64,7 +67,7 @@ PostgreSQL / Supabase Storage
 * **controllers** — тонкий слой: берут проверенные данные (`req.valid`, `req.user`), вызывают сервис, отдают ответ.
 * **services** — вся логика: проверка владельца, переходы статусов, резервирование остатков, мягкое удаление, работа с файлами.
 * **middleware** — аутентификация, роли, валидация, загрузка файлов, 404 и централизованная обработка ошибок.
-* **config** — загрузка и проверка `.env` (Zod), клиенты Prisma и Supabase.
+* **config** — загрузка и проверка `.env`, клиенты Prisma и Supabase.
 
 ## Структура директорий
 
@@ -82,17 +85,15 @@ synq/
 │   ├── routes/                # auth, users, categories, products, reviews, orders, uploads, brands, stats
 │   ├── controllers/
 │   ├── services/              # бизнес-логика + selects.js (проекции без passwordHash)
-│   ├── middleware/            # requireAuth, requireRole, validate, upload, errorHandler, notFound
-│   ├── validators/            # Zod-схемы
-│   ├── utils/                 # AppError, jwt, pagination, slugify, response
+│   ├── middleware/            # requireAuth, requireRole, validate, cors, upload, errorHandler, notFound
+│   ├── validators/            # rules.js (правила проверки) + схемы для каждого ресурса
+│   ├── utils/                 # AppError, jwt, password (Argon2id), pricing, pagination, slugify, response
 │   └── constants/roles.js
 ├── frontend/                  # витрина, кабинет и админ-панель (HTML + CSS + JS)
-├── tests/                     # Jest + Supertest (временная тестовая БД)
 ├── docs/                      # openapi.yaml, er-diagram.md, permissions.md, defense.md, manual-data.md
-├── scripts/                   # create-admin.js, setup-storage.js, export-catalog.js
+├── scripts/                   # create-admin.js, reset-password.js, setup-storage.js, export-catalog.js
 ├── .env.example
-├── prisma.config.ts           # конфигурация Prisma 7 (строка подключения, миграции, сид)
-└── jest.config.js
+└── prisma.config.ts           # конфигурация Prisma 7 (строка подключения, миграции, сид)
 ```
 
 ## База данных и ER-диаграмма
@@ -109,7 +110,7 @@ erDiagram
         uuid id PK
         varchar email UK
         varchar name
-        text password_hash "bcrypt"
+        text password_hash "Argon2id"
         enum role "USER | ADMIN"
         timestamp created_at
         timestamp updated_at
@@ -172,7 +173,7 @@ erDiagram
 
 | Сущность | Назначение |
 |---|---|
-| **User** | Покупатель или администратор. `email` уникален, пароль хранится только как bcrypt-хеш, роль по умолчанию `USER`. |
+| **User** | Покупатель или администратор. `email` уникален, пароль хранится только как хеш Argon2id, роль по умолчанию `USER`. |
 | **Category** | Раздел каталога («Плагины», «DAW», «Подписки»). Уникальные `name` и `slug`. |
 | **Product** | Цифровой товар: цена в тенге `Decimal(10,2)`, скидка (`salePrice`, `saleEndsAt`), характеристики (разработчик, версия, форматы, платформы), остаток лицензий `stock`, обложка и приватный файл в Supabase Storage, флаг `isActive` для мягкого удаления. |
 | **Review** | Отзыв покупателя: оценка 1–5 и текст. Только после оплаченного заказа, один на товар (`UNIQUE(user_id, product_id)`). |
@@ -184,7 +185,7 @@ erDiagram
 
 ### 1. Node.js
 
-Нужен Node.js **20.19+** (рекомендуется 24 LTS) и npm.
+Нужен Node.js **24.7+** (24 LTS) и npm: встроенная функция `crypto.argon2` для хеширования паролей появилась в версии 24.7.
 
 ```bash
 # macOS (Homebrew)
@@ -204,7 +205,7 @@ sudo apt install postgresql && sudo systemctl start postgresql
 # Windows — установщик EDB: https://www.postgresql.org/download/windows/
 ```
 
-Создайте рабочую базу. Отдельную тестовую базу создавать не нужно: `npm test` сам создаёт временную базу и удаляет её после прогона.
+Создайте базу данных:
 
 ```bash
 createdb synq
@@ -225,7 +226,6 @@ cp .env.example .env
 | Переменная | Описание |
 |---|---|
 | `DATABASE_URL` | Строка подключения к рабочей БД, например `postgresql://user:pass@localhost:5432/synq?schema=public` |
-| `TEST_DATABASE_URL` | Адрес **временной** БД для тестов: имя должно оканчиваться на `_test`; база создаётся перед тестами и удаляется после |
 | `JWT_SECRET` | Случайная строка ≥ 32 символов: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` |
 | `JWT_EXPIRES_IN` | Срок жизни токена (`12h`) |
 | `CORS_ORIGIN` | Разрешённые origin через запятую |
@@ -463,7 +463,7 @@ curl -s $API/users -H "Authorization: Bearer $ADMIN_TOKEN"     # ADMIN → 200
 
 * **Доступ:** guest
 * **Заголовки:** `Content-Type: application/json`
-* **Тело:** `email` (уникальный), `name` (2–80 символов), `password` (8–72 символа, хотя бы одна буква и одна цифра)
+* **Тело:** `email` (уникальный), `name` (2–80 символов), `password` (8–128 символов, хотя бы одна буква и одна цифра)
 
 ```json
 { "email": "buyer@example.com", "name": "Анна", "password": "Secret123" }
@@ -494,7 +494,7 @@ curl -s $API/users -H "Authorization: Bearer $ADMIN_TOKEN"     # ADMIN → 200
 // 409 — email уже занят
 { "success": false, "error": { "code": "EMAIL_TAKEN", "message": "Пользователь с таким email уже зарегистрирован" } }
 // 400 — попытка передать роль: { ..., "role": "ADMIN" }
-{ "success": false, "error": { "code": "VALIDATION_ERROR", "message": "Ошибка валидации входных данных", "details": [{ "field": "(root)", "message": "Нераспознанный ключ: \"role\"" }] } }
+{ "success": false, "error": { "code": "VALIDATION_ERROR", "message": "Ошибка валидации входных данных", "details": [{ "field": "role", "message": "Недопустимое поле" }] } }
 ```
 
 Также `400` при некорректных полях, `429` при превышении лимита попыток.
@@ -934,7 +934,7 @@ curl -s $API/users -H "Authorization: Bearer $ADMIN_TOKEN"     # ADMIN → 200
 * **Ошибки:** `400` — неизвестная сортировка, `minPrice > maxPrice` и т. п.:
 
 ```json
-{ "success": false, "error": { "code": "VALIDATION_ERROR", "message": "Ошибка валидации входных данных", "details": [{ "field": "sort", "message": "Неверный вариант: ожидалось одно из \"newest\"|\"oldest\"|…" }] } }
+{ "success": false, "error": { "code": "VALIDATION_ERROR", "message": "Ошибка валидации входных данных", "details": [{ "field": "sort", "message": "Допустимые значения: newest, oldest, price_asc, price_desc, name_asc, name_desc" }] } }
 ```
 
 #### GET /api/products/:id
@@ -1050,9 +1050,9 @@ curl -s $API/users -H "Authorization: Bearer $ADMIN_TOKEN"     # ADMIN → 200
 
 ```json
 // { "name": "X", "price": -5 }
-{ "success": false, "error": { "code": "VALIDATION_ERROR", "message": "Ошибка валидации входных данных", "details": [{ "field": "name", "message": "Название должно содержать не менее 2 символов" }, { "field": "description", "message": "Неверный ввод: ожидалось string, получено undefined" }, { "field": "price", "message": "Цена не может быть отрицательной" }, { "field": "categoryId", "message": "Некорректный categoryId" }] } }
+{ "success": false, "error": { "code": "VALIDATION_ERROR", "message": "Ошибка валидации входных данных", "details": [{ "field": "name", "message": "Название должно содержать не менее 2 символов" }, { "field": "description", "message": "Обязательное поле" }, { "field": "price", "message": "Цена не может быть отрицательной" }, { "field": "categoryId", "message": "Некорректный categoryId" }] } }
 // { …, "filePath": "hack" }
-{ "success": false, "error": { "code": "VALIDATION_ERROR", "message": "Ошибка валидации входных данных", "details": [{ "field": "(root)", "message": "Нераспознанный ключ: \"filePath\"" }] } }
+{ "success": false, "error": { "code": "VALIDATION_ERROR", "message": "Ошибка валидации входных данных", "details": [{ "field": "filePath", "message": "Недопустимое поле" }] } }
 ```
 
 #### PATCH /api/products/:id
@@ -1358,7 +1358,7 @@ curl -s $API/users -H "Authorization: Bearer $ADMIN_TOKEN"     # ADMIN → 200
 
 ```json
 // { "productId": "…", "userId": "00000000-0000-4000-8000-000000000000" }
-{ "success": false, "error": { "code": "VALIDATION_ERROR", "message": "Ошибка валидации входных данных", "details": [{ "field": "(root)", "message": "Нераспознанный ключ: \"userId\"" }] } }
+{ "success": false, "error": { "code": "VALIDATION_ERROR", "message": "Ошибка валидации входных данных", "details": [{ "field": "userId", "message": "Недопустимое поле" }] } }
 ```
 
 #### GET /api/orders/my
@@ -1660,34 +1660,30 @@ curl -X POST http://localhost:4000/api/uploads/product-file \
 { "success": false, "error": { "code": "ROUTE_NOT_FOUND", "message": "Маршрут GET /api/nope не найден" } }
 ```
 
-## Тестирование
+## Проверка API
+
+Автотестов в проекте нет: API проверяется вручную — через Postman, `curl` или фронтенд, по примерам из раздела [Документация endpoint'ов](#документация-endpointов) и сценарию [docs/defense.md](docs/defense.md). Пример:
 
 ```bash
-npm test                 # 81 тест, 9 наборов
-npm run test:coverage    # с отчётом покрытия
+# регистрация → 201 и JWT
+curl -s -X POST http://localhost:4000/api/auth/register -H "Content-Type: application/json" \
+  -d '{"email":"buyer@example.com","name":"Анна","password":"Secret123"}'
+# без токена → 401
+curl -s http://localhost:4000/api/auth/me
+# USER пытается создать категорию → 403
+curl -s -X POST http://localhost:4000/api/categories -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" -d '{"name":"Тест"}'
 ```
 
-Тесты используют **только** временную базу `TEST_DATABASE_URL`: `globalSetup` создаёт её и применяет миграции, наборы очищают таблицы, а `globalTeardown` удаляет базу целиком. Постоянной тестовой базы нет; при совпадении с `DATABASE_URL` или имени без суффикса `_test` запуск прерывается. Supabase в тестах заменяется изолированным in-memory драйвером, поэтому реальное хранилище не используется.
-
-| Файл | Проверяет |
-|---|---|
-| `auth.test.js` | регистрацию, повторный email (409), попытку регистрации админа, вход, неверный пароль, отсутствующий и поддельный JWT |
-| `products.test.js` | список (пустой и с фильтрами), товар по ID, создание, изменение, удаление, запрет для USER (403), mass assignment, связанную выборку |
-| `categories.test.js` | полный CRUD категорий, 409 при дубликате slug и при удалении непустой категории |
-| `orders.test.js` | создание заказа, «мои заказы», запрет чужих заказов, запрет скачивания неоплаченного, остатки, переходы статусов, мягкое удаление |
-| `permissions.test.js` | матрицу guest/user/admin, роли, смену пароля, отсутствие `passwordHash`, загрузку и валидацию файлов |
-| `payments.test.js` | оплату владельцем, отказ банка (402), запрет передачи номера карты и CVV, чужой и отменённый заказ |
-| `reviews.test.js` | отзыв только после покупки (403), повтор (409), валидацию, сводку рейтинга, права автора и админа, «Самое популярное» |
-| `discounts.test.js` | скидку на товар, массовую скидку на категорию и её снятие, фиксацию цены со скидкой в заказе, запрет для USER |
-| `brands.test.js` | список брендов и фильтр каталога по разработчику |
+Что проверить: коды 200/201/400/401/403/404/409, отказ в регистрации с полем `role`, отсутствие `passwordHash` в ответах, запрет чужих заказов, скачивание только оплаченного товара.
 
 ## Безопасность
 
-* Пароли — bcrypt (12 раундов); `passwordHash` исключён из всех Prisma-проекций.
-* JWT HS256 с фиксированным алгоритмом и `issuer`; роль и существование пользователя проверяются по БД при каждом запросе.
+* Пароли — Argon2id (встроенный `crypto.argon2`, параметры OWASP: 19 МиБ памяти, 2 прохода), уникальная соль, сравнение `crypto.timingSafeEqual`; `passwordHash` исключён из всех Prisma-проекций.
+* JWT HS256 на `node:crypto`: фиксированный алгоритм (токен с `alg: none` отклоняется), проверка подписи за постоянное время, `issuer` и срока; роль и существование пользователя проверяются по БД при каждом запросе.
 * `requireAuth` / `requireRole`, проверка владельца заказа в сервисном слое.
-* Zod `strictObject`: неизвестные поля отклоняются (защита от mass assignment), владелец заказа и цена определяются сервером.
-* Helmet (CSP без inline-скриптов), настраиваемый CORS, лимит JSON — 100 КБ, rate limit на `/auth/login` и `/auth/register`.
+* Строгие схемы валидации (`object()` из `rules.js`): неизвестные поля отклоняются (защита от mass assignment), владелец заказа и цена определяются сервером.
+* Helmet (CSP без inline-скриптов), собственный CORS-middleware со списком разрешённых origin, лимит JSON — 100 КБ, rate limit на `/auth/login` и `/auth/register`.
 * Файлы: проверка расширения, MIME и сигнатуры изображения; приватный бакет и подписанные ссылки для платного контента.
 * Централизованный `errorHandler`: корректные HTTP-статусы, никаких stack trace в ответах (в development — только `debug`-сообщение).
 * `.env`, ключи и `node_modules` исключены через `.gitignore`.
@@ -1716,5 +1712,3 @@ npm run test:coverage    # с отчётом покрытия
 | `npm run admin:create` | Создать администратора / выдать роль ADMIN |
 | `npm run user:password` | Сменить пароль пользователя (`-- --email …`, ввод скрыт) |
 | `npm run storage:setup` | Создать бакеты Supabase |
-| `npm test` | Автотесты |
-| `npm run test:coverage` | Автотесты с покрытием |

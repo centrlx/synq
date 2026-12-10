@@ -14,7 +14,7 @@ erDiagram
         uuid id PK
         varchar email UK "уникальный, нижний регистр"
         varchar name
-        text password_hash "bcrypt, 12 раундов; в API не выдаётся"
+        text password_hash "Argon2id; в API не выдаётся"
         enum role "USER | ADMIN, по умолчанию USER"
         timestamp created_at
         timestamp updated_at

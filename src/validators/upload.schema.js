@@ -1,9 +1,9 @@
-import { z } from 'zod';
+import { object, uuid } from './rules.js';
 
-export const uploadTargetSchema = z.object({
-  productId: z.uuid('Передайте корректный productId товара, к которому относится файл'),
-});
+// В multipart-форме кроме файла передаётся только productId
+export const uploadTargetSchema = object(
+  { productId: uuid('Передайте корректный productId товара, к которому относится файл') },
+  { strict: false },
+);
 
-export const productIdParams = z.object({
-  productId: z.uuid('Некорректный productId'),
-});
+export const productIdParams = object({ productId: uuid('Некорректный productId') }, { strict: false });

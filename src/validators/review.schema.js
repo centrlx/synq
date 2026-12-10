@@ -1,15 +1,18 @@
-import { z } from 'zod';
-import { nonEmpty, paginationQuery } from './common.js';
+import { limitField, paginationQuery } from './common.js';
+import { int, object, oneOf, optional, string } from './rules.js';
 
-const rating = z.number().int().min(1, 'Оценка от 1 до 5').max(5, 'Оценка от 1 до 5');
-const text = z.string().trim().min(10, 'Отзыв должен содержать не менее 10 символов').max(2000);
+const rating = int({ min: 1, max: 5, minMsg: 'Оценка от 1 до 5', maxMsg: 'Оценка от 1 до 5' });
+const text = string({ min: 10, max: 2000, minMsg: 'Отзыв должен содержать не менее 10 символов' });
 
-export const createReviewSchema = z.strictObject({ rating, text });
-export const updateReviewSchema = nonEmpty(z.strictObject({ rating: rating.optional(), text: text.optional() }));
+export const createReviewSchema = object({ rating, text });
+export const updateReviewSchema = object({ rating: optional(rating), text: optional(text) }, { nonEmpty: true });
 
-export const reviewsQuery = z.object({
-  ...paginationQuery,
-  limit: z.coerce.number().int().min(1).max(50).default(12),
-  rating: z.coerce.number().int().min(1).max(5).optional(),
-  sort: z.enum(['newest', 'best', 'worst']).default('newest'),
-});
+export const reviewsQuery = object(
+  {
+    ...paginationQuery,
+    limit: limitField(12, 50),
+    rating: optional(int({ coerce: true, min: 1, max: 5 })),
+    sort: optional(oneOf(['newest', 'best', 'worst']), 'newest'),
+  },
+  { strict: false },
+);

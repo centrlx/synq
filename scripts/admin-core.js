@@ -1,6 +1,5 @@
-import bcrypt from 'bcrypt';
 import { prisma } from '../src/config/prisma.js';
-import { BCRYPT_ROUNDS } from '../src/services/auth.service.js';
+import { hashPassword } from '../src/utils/password.js';
 import { loginSchema, registerSchema } from '../src/validators/auth.schema.js';
 
 /**
@@ -22,7 +21,7 @@ export async function ensureAdmin({ email, name, password }) {
 
   const data = registerSchema.parse({ email, name, password });
   const user = await prisma.user.create({
-    data: { email: data.email, name: data.name, role: 'ADMIN', passwordHash: await bcrypt.hash(data.password, BCRYPT_ROUNDS) },
+    data: { email: data.email, name: data.name, role: 'ADMIN', passwordHash: await hashPassword(data.password) },
     select: { id: true, email: true, name: true, role: true },
   });
   return { user, created: true };

@@ -1,5 +1,4 @@
 import crypto from 'node:crypto';
-import { env } from '../config/env.js';
 import { AppError } from '../utils/AppError.js';
 
 /**
@@ -12,7 +11,7 @@ const PROCESSING_MS = 1200;
 const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
 export async function charge({ amount, cardBrand, cardLast4 }) {
-  if (!env.isTest) await sleep(PROCESSING_MS);
+  await sleep(PROCESSING_MS);
 
   if (cardLast4 === '0002') {
     throw new AppError(402, 'PAYMENT_DECLINED', 'Банк отклонил операцию. Попробуйте другую карту');

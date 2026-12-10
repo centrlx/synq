@@ -1,9 +1,8 @@
-import bcrypt from 'bcrypt';
 import { prisma } from '../config/prisma.js';
 import { ROLES } from '../constants/roles.js';
 import { AppError } from '../utils/AppError.js';
 import { buildMeta, getPagination } from '../utils/pagination.js';
-import { BCRYPT_ROUNDS } from './auth.service.js';
+import { hashPassword, verifyPassword } from '../utils/password.js';
 import { publicUserSelect } from './selects.js';
 
 const listSelect = { ...publicUserSelect, _count: { select: { orders: true } } };
@@ -59,9 +58,9 @@ export async function updateMe(userId, { name, currentPassword, newPassword }) {
 
   if (newPassword) {
     const record = await prisma.user.findUnique({ where: { id: userId }, select: { passwordHash: true } });
-    const valid = record && (await bcrypt.compare(currentPassword, record.passwordHash));
+    const valid = record && (await verifyPassword(currentPassword, record.passwordHash));
     if (!valid) throw AppError.badRequest('Текущий пароль указан неверно', 'INVALID_CURRENT_PASSWORD');
-    data.passwordHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
+    data.passwordHash = await hashPassword(newPassword);
   }
 
   if (Object.keys(data).length === 0) {

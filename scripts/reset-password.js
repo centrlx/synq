@@ -6,10 +6,9 @@
  */
 import { parseArgs } from 'node:util';
 import readline from 'node:readline';
-import bcrypt from 'bcrypt';
 import { prisma } from '../src/config/prisma.js';
-import { BCRYPT_ROUNDS } from '../src/services/auth.service.js';
-import { registerSchema } from '../src/validators/auth.schema.js';
+import { hashPassword } from '../src/utils/password.js';
+import { passwordRule } from '../src/validators/auth.schema.js';
 
 function askHidden(question) {
   return new Promise((resolve) => {
@@ -33,15 +32,15 @@ try {
     const repeat = await askHidden('Повторите пароль: ');
     if (password !== repeat) throw new Error('Пароли не совпадают');
   }
-  registerSchema.shape.password.parse(password);
+  passwordRule(password); // те же требования, что при регистрации
 
   await prisma.user.update({
     where: { id: user.id },
-    data: { passwordHash: await bcrypt.hash(password, BCRYPT_ROUNDS) },
+    data: { passwordHash: await hashPassword(password) },
   });
   console.log(`✔ Пароль для ${user.email} (${user.role}) обновлён`);
 } catch (err) {
-  const msg = err.issues ? err.issues.map((i) => i.message).join('; ') : err.message;
+  const msg = err.issues ? err.issues.map((i) => `${i.field}: ${i.message}`).join('; ') : err.message;
   console.error(`✖ ${msg}`);
   process.exitCode = 1;
 } finally {

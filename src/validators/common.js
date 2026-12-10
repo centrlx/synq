@@ -1,24 +1,19 @@
-import { z } from 'zod';
+import { int, object, optional, string, uuid } from './rules.js';
 
-// Сообщения Zod по умолчанию — на русском языке.
-z.config(z.locales.ru());
+export const idParams = object({ id: uuid() }, { strict: false });
 
-export const idParams = z.object({
-  id: z.uuid('Некорректный идентификатор (ожидается UUID)'),
-});
-
+/** Параметры пагинации из URL: строки приводятся к числам. */
 export const paginationQuery = {
-  page: z.coerce.number().int().min(1).default(1),
-  limit: z.coerce.number().int().min(1).max(100).default(12),
+  page: optional(int({ coerce: true, min: 1 }), 1),
+  limit: optional(int({ coerce: true, min: 1, max: 100 }), 12),
 };
 
-export const slugField = z
-  .string()
-  .trim()
-  .min(2)
-  .max(100)
-  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Slug может содержать только латиницу в нижнем регистре, цифры и дефисы');
+/** limit с другим значением по умолчанию или максимумом. */
+export const limitField = (fallback, max = 100) => optional(int({ coerce: true, min: 1, max }), fallback);
 
-/** Требует хотя бы одно поле в PATCH-запросе. */
-export const nonEmpty = (schema) =>
-  schema.refine((obj) => Object.keys(obj).length > 0, { message: 'Передайте хотя бы одно поле для изменения' });
+export const slugField = (max = 100) =>
+  string({
+    min: 2,
+    max,
+    patterns: [[/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Slug может содержать только латиницу в нижнем регистре, цифры и дефисы']],
+  });

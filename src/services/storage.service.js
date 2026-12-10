@@ -7,11 +7,7 @@ import { assertImageSignature, IMAGE_TYPES } from '../middleware/upload.js';
 import { AppError } from '../utils/AppError.js';
 import { serializeProduct } from './serializers.js';
 
-/**
- * Драйвер хранилища — тонкая обёртка над Supabase Storage.
- * Вынесен в отдельный объект, чтобы автотесты могли подставить
- * изолированный драйвер и не обращаться к реальному облаку.
- */
+/** Драйвер хранилища — тонкая обёртка над Supabase Storage (все обращения к облаку в одном месте). */
 const supabaseDriver = {
   async upload(bucket, objectPath, buffer, contentType) {
     const { error } = await supabase.storage.from(bucket).upload(objectPath, buffer, { contentType, upsert: false });
@@ -31,12 +27,7 @@ const supabaseDriver = {
   },
 };
 
-let driver = env.storageConfigured ? supabaseDriver : null;
-
-/** Только для автотестов. */
-export function setStorageDriver(customDriver) {
-  driver = customDriver;
-}
+const driver = env.storageConfigured ? supabaseDriver : null;
 
 function requireDriver() {
   if (!driver) {
@@ -74,7 +65,7 @@ export async function removeObjects({ imagePath, filePath }) {
   if (filePath) tasks.push(driver.remove(buckets.files, [filePath]));
   const results = await Promise.allSettled(tasks);
   results
-    .filter((r) => r.status === 'rejected' && !env.isTest)
+    .filter((r) => r.status === 'rejected')
     .forEach((r) => console.warn('[SYNQ] Не удалось удалить объект из Storage:', r.reason?.message));
 }
 

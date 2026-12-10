@@ -1,6 +1,5 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
-import { env } from '../config/env.js';
 import * as auth from '../controllers/auth.controller.js';
 import { requireAuth } from '../middleware/requireAuth.js';
 import { validate } from '../middleware/validate.js';
@@ -12,7 +11,6 @@ const authLimiter = rateLimit({
   limit: 20,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
-  skip: () => env.isTest,
   handler: (_req, res) =>
     res.status(429).json({
       success: false,

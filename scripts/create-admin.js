@@ -32,7 +32,7 @@ try {
   const { user, created } = await ensureAdmin({ email: values.email, name: values.name ?? existing?.name, password });
   console.log(created ? `✔ Администратор создан: ${user.email}` : `✔ Пользователю ${user.email} назначена роль ADMIN`);
 } catch (err) {
-  const msg = err.issues ? err.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ') : err.message;
+  const msg = err.issues ? err.issues.map((i) => `${i.field}: ${i.message}`).join('; ') : err.message;
   console.error(`✖ ${msg}`);
   process.exitCode = 1;
 } finally {

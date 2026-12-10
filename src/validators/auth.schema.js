@@ -1,43 +1,50 @@
-import { z } from 'zod';
-import { nonEmpty, paginationQuery } from './common.js';
+import { paginationQuery, limitField } from './common.js';
+import { email, object, oneOf, optional, string } from './rules.js';
 
-const email = z.string().trim().toLowerCase().pipe(z.email('Некорректный email').max(254));
-
-const password = z
-  .string()
-  .min(8, 'Пароль должен содержать не менее 8 символов')
-  .max(72, 'Пароль не должен превышать 72 символа') // ограничение алгоритма bcrypt
-  .regex(/[A-Za-zА-Яа-яЁё]/, 'Пароль должен содержать хотя бы одну букву')
-  .regex(/\d/, 'Пароль должен содержать хотя бы одну цифру');
-
-const name = z.string().trim().min(2, 'Имя должно содержать не менее 2 символов').max(80);
-
-// strictObject: любые лишние поля (role, id, passwordHash…) отклоняются с 400.
-export const registerSchema = z.strictObject({ email, name, password });
-
-export const loginSchema = z.strictObject({
-  email,
-  password: z.string().min(1, 'Введите пароль').max(72),
+/** Пароль: 8–128 символов, хотя бы одна буква и одна цифра. Используется и в scripts/reset-password.js. */
+export const passwordRule = string({
+  trim: false,
+  min: 8,
+  max: 128,
+  minMsg: 'Пароль должен содержать не менее 8 символов',
+  maxMsg: 'Пароль не должен превышать 128 символов',
+  patterns: [
+    [/[A-Za-zА-Яа-яЁё]/, 'Пароль должен содержать хотя бы одну букву'],
+    [/\d/, 'Пароль должен содержать хотя бы одну цифру'],
+  ],
 });
 
-export const updateMeSchema = nonEmpty(
-  z.strictObject({
-    name: name.optional(),
-    currentPassword: z.string().min(1).max(72).optional(),
-    newPassword: password.optional(),
-  }),
-).refine((d) => !d.newPassword || d.currentPassword, {
-  message: 'Для смены пароля укажите текущий пароль',
-  path: ['currentPassword'],
+const name = string({ min: 2, max: 80, minMsg: 'Имя должно содержать не менее 2 символов' });
+const ROLES = ['USER', 'ADMIN'];
+
+// Строгие схемы: любые лишние поля (role, id, passwordHash…) отклоняются с 400.
+export const registerSchema = object({ email: email(), name, password: passwordRule });
+
+export const loginSchema = object({
+  email: email(),
+  password: string({ trim: false, min: 1, max: 128, minMsg: 'Введите пароль' }),
 });
 
-export const updateRoleSchema = z.strictObject({
-  role: z.enum(['USER', 'ADMIN']),
-});
+export const updateMeSchema = object(
+  {
+    name: optional(name),
+    currentPassword: optional(string({ trim: false, min: 1, max: 128 })),
+    newPassword: optional(passwordRule),
+  },
+  {
+    nonEmpty: true,
+    checks: [[(d) => !d.newPassword || d.currentPassword, 'Для смены пароля укажите текущий пароль', 'currentPassword']],
+  },
+);
 
-export const usersQuery = z.object({
-  ...paginationQuery,
-  limit: z.coerce.number().int().min(1).max(100).default(20),
-  search: z.string().trim().max(100).optional(),
-  role: z.enum(['USER', 'ADMIN']).optional(),
-});
+export const updateRoleSchema = object({ role: oneOf(ROLES, 'Роль должна быть USER или ADMIN') });
+
+export const usersQuery = object(
+  {
+    ...paginationQuery,
+    limit: limitField(20),
+    search: optional(string({ max: 100 })),
+    role: optional(oneOf(ROLES)),
+  },
+  { strict: false },
+);

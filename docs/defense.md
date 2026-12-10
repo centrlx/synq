@@ -9,7 +9,6 @@
 npm run db:migrate                                            # схема БД актуальна
 npm run db:seed                                               # тестовые данные: 3 категории, 383 товара
 npm run admin:create -- --email admin@synq.dev --name "Администратор"
-npm test                                                      # автотесты зелёные
 npm run dev
 ```
 
@@ -23,7 +22,7 @@ API=http://localhost:4000/api
 
 ## 1. Архитектура (1 мин)
 
-Покажите структуру `src/`: `routes → controllers → services → Prisma`, отдельно `middleware` (`requireAuth`, `requireRole`, `validate`, `errorHandler`), `validators` (Zod), `config`. Откройте `prisma/schema.prisma` и ER-диаграмму в README.
+Покажите структуру `src/`: `routes → controllers → services → Prisma`, отдельно `middleware` (`requireAuth`, `requireRole`, `validate`, `errorHandler`), `validators` (собственный модуль `rules.js`), `config`; в `utils/` — `jwt.js` и `password.js` на встроенном `node:crypto`. Откройте `prisma/schema.prisma` и ER-диаграмму в README.
 
 ## 2. Каталог из тестовых данных (30 с)
 
@@ -142,21 +141,17 @@ curl -s -X DELETE $API/products/$PRODUCT_ID -H "Authorization: Bearer $ADMIN_TOK
 curl -s -X DELETE $API/categories/$CAT_ID -H "Authorization: Bearer $ADMIN_TOKEN"
 ```
 
-## 10. Автотесты (30 с)
+## 10. Зависимости (30 с)
 
-```bash
-npm test
-```
-
-9 наборов, 81 тест: регистрация, JWT, роли, CRUD, связанные выборки, заказы, оплата, отзывы, скидки, файлы, отсутствие `passwordHash`. Тесты создают временную базу `TEST_DATABASE_URL` и удаляют её после прогона.
+Откройте `package.json`: в проекте только Express, Prisma, Helmet, express-rate-limit, Multer и клиент Supabase. JWT (`src/utils/jwt.js`), хеширование паролей Argon2id (`src/utils/password.js`), валидация (`src/validators/rules.js`), CORS (`src/middleware/cors.js`) и чтение `.env` (`process.loadEnvFile`) реализованы на встроенных модулях Node.js.
 
 ## Возможные вопросы
 
 | Вопрос | Ответ |
 |---|---|
 | Почему роль берётся из БД, а не из JWT? | Чтобы снятие прав администратора действовало сразу, не дожидаясь истечения токена. |
-| Как защищены пароли? | bcrypt (12 раундов), сравнение через `bcrypt.compare`; при несуществующем email сравнение с «пустышкой» выравнивает время ответа. |
+| Как защищены пароли? | Argon2id через встроенный `crypto.argon2` (19 МиБ памяти, 2 прохода, случайная соль 16 байт), сравнение `crypto.timingSafeEqual`; при несуществующем email проверяется хеш-«пустышка», чтобы время ответа не выдавало, есть ли такой пользователь. |
 | Почему товар с заказами не удаляется? | Иначе нарушится внешний ключ `orders.product_id` и история покупок; покупатели должны сохранить доступ к файлу. |
 | Где хранятся файлы? | Supabase Storage: обложки — публичный бакет, дистрибутивы — приватный; скачивание только по краткоживущей подписанной ссылке после проверки заказа. |
 | Почему JWT в localStorage? | Учебный компромисс; риск XSS снижен строгой CSP (Helmet, без inline-скриптов) и отказом от `innerHTML` с пользовательскими данными. Альтернатива — httpOnly-cookie + CSRF-токен. |
-| Что такое mass assignment и как он предотвращён? | Подстановка лишних полей (`role`, `userId`, `filePath`). Zod `strictObject` отклоняет любые неописанные поля с кодом 400. |
+| Что такое mass assignment и как он предотвращён? | Подстановка лишних полей (`role`, `userId`, `filePath`). Схемы `object()` из `rules.js` по умолчанию строгие: любое неописанное поле → 400 «Недопустимое поле». |

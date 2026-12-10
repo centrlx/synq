@@ -1,9 +1,9 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
 import { env } from './config/env.js';
+import { cors } from './middleware/cors.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { notFound } from './middleware/notFound.js';
 import apiRoutes from './routes/index.js';
@@ -34,19 +34,8 @@ export function createApp() {
     }),
   );
 
-  app.use(
-    '/api',
-    cors({
-      origin(origin, cb) {
-        // Запросы без Origin (curl, Postman, тот же origin) разрешены; остальные — по списку CORS_ORIGIN.
-        if (!origin || env.corsOrigins.includes(origin)) return cb(null, true);
-        return cb(null, false);
-      },
-      methods: ['GET', 'POST', 'PATCH', 'DELETE'],
-      allowedHeaders: ['Content-Type', 'Authorization'],
-      maxAge: 600,
-    }),
-  );
+  // CORS — собственный middleware (src/middleware/cors.js), только для API
+  app.use('/api', cors);
 
   app.use(express.json({ limit: '100kb' }));
 

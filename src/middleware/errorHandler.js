@@ -42,7 +42,7 @@ export function errorHandler(err, req, res, _next) {
 
   if (!error) {
     // Непредвиденная ошибка: подробности — только в серверный лог.
-    if (!env.isTest) console.error('[SYNQ] Unhandled error:', err);
+    console.error('[SYNQ] Unhandled error:', err);
     error = new AppError(500, 'INTERNAL_ERROR', 'Внутренняя ошибка сервера');
     if (!env.isProduction && err?.message) error.debug = err.message;
   }

@@ -1,14 +1,7 @@
 import { AppError } from '../utils/AppError.js';
 
-function formatIssues(error) {
-  return error.issues.map((issue) => ({
-    field: issue.path.join('.') || '(root)',
-    message: issue.message,
-  }));
-}
-
 /**
- * Валидация body / query / params через Zod.
+ * Валидация body / query / params схемами из src/validators (см. rules.js).
  * В Express 5 req.query доступен только для чтения, поэтому разобранные
  * значения кладутся в req.valid.{body,query,params}; req.body заменяется
  * очищенной версией (лишние поля отбрасываются — защита от mass assignment).
@@ -20,7 +13,7 @@ export const validate = (schemas) => (req, _res, next) => {
     const input = part === 'body' ? (req.body ?? {}) : req[part];
     const result = schemas[part].safeParse(input);
     if (!result.success) {
-      return next(AppError.badRequest('Ошибка валидации входных данных', 'VALIDATION_ERROR', formatIssues(result.error)));
+      return next(AppError.badRequest('Ошибка валидации входных данных', 'VALIDATION_ERROR', result.issues));
     }
     req.valid[part] = result.data;
     if (part === 'body') req.body = result.data;
