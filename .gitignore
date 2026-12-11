@@ -15,9 +15,3 @@ npm-debug.log*
 .DS_Store
 Thumbs.db
 
-# IDE и инструменты разработки
-.vscode/
-.idea/
-.claude/
-.impeccable/
-skills-lock.json
